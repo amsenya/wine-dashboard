@@ -124,7 +124,7 @@ elif view_mode == "Dimensionality Reduction (LDA)":
     st.markdown("""
     LDA reduces the 13 chemical features into discriminant components using the wine class labels.
     Unlike PCA, which preserves maximum variance, LDA tries to maximize separation between wine classes.
-    This makes it more suitable when the goal is class separation or classification.
+    This makes it more suitable for class separation or classification.
     """)
 
     # LDA needs at least two classes because it is supervised.
@@ -186,8 +186,8 @@ elif view_mode == "Dimensionality Reduction (LDA)":
     ])
     total_ratio = explained_ratio.sum() * 100
     st.info(
-        f"**Explained Discriminant Ratio:** {ratio_text}"
-        f"**Total:** {total_ratio:.1f}%"
+        f"**Explained Discriminant Ratio:** {ratio_text} &nbsp;&nbsp;&nbsp;"
+        f"**Total Discriminant Ratio:** {total_ratio:.1f}%"
            )
 
     st.markdown("""
