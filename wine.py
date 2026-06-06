@@ -184,7 +184,11 @@ elif view_mode == "Dimensionality Reduction (LDA)":
     ratio_text = ", ".join([
         f"LD{i + 1}: {ratio * 100:.1f}%" for i, ratio in enumerate(explained_ratio)
     ])
-    st.info(f"**Explained Discriminant Ratio:** {ratio_text}")
+    total_ratio = explained_ratio.sum() * 100
+    st.info(
+        f"**Explained Discriminant Ratio:** {ratio_text}"
+        f"**Total:** {total_ratio:.1f}%"
+           )
 
     st.markdown("""
     **Interpretation:** Points that are clearly separated in the LDA plot indicate that the chemical features are useful for distinguishing wine classes.
