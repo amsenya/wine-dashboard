@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 from sklearn.datasets import load_wine
-from sklearn.decomposition import PCA
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
 from sklearn.preprocessing import StandardScaler
 
 # ==========================================
@@ -30,7 +30,7 @@ st.sidebar.header("Controls & Filters")
 # View Mode Selector
 view_mode = st.sidebar.radio(
     "Select View Mode",
-    ["Exploratory Data Analysis", "Chemical Profiling", "Dimensionality Reduction (PCA)"]
+    ["Exploratory Data Analysis", "Chemical Profiling", "Dimensionality Reduction (LDA)"]
 )
 
 st.sidebar.markdown("---")
@@ -119,38 +119,74 @@ elif view_mode == "Chemical Profiling":
         )
         st.plotly_chart(fig_heat, use_container_width=True)
 
-elif view_mode == "Dimensionality Reduction (PCA)":
-    st.subheader("Principal Component Analysis (PCA)")
+elif view_mode == "Dimensionality Reduction (LDA)":
+    st.subheader("Linear Discriminant Analysis (LDA)")
     st.markdown("""
-    PCA reduces the 13 continuous chemical features down to 2 principal components. 
-    This allows us to visualize how cleanly the algorithm can separate the wine classes in a 2D space.
+    LDA reduces the 13 chemical features into discriminant components using the wine class labels.
+    Unlike PCA, which preserves maximum variance, LDA tries to maximize separation between wine classes.
+    This makes it more suitable when the goal is class separation or classification.
     """)
-    
-    # Extract features for the selected data
+
+    # LDA needs at least two classes because it is supervised.
+    selected_class_count = filtered_df["class_name"].nunique()
+    if selected_class_count < 2:
+        st.warning("Please select at least two wine classes to run LDA.")
+        st.stop()
+
+    # Extract features and labels for the selected data
     X = filtered_df[feature_names]
-    
-    # Standardize the features before applying PCA
+    y = filtered_df["target"]
+
+    # Standardize the features before applying LDA
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
-    
-    # Apply PCA
-    pca = PCA(n_components=2)
-    components = pca.fit_transform(X_scaled)
-    
-    # Add components back to the dataframe for plotting
-    pca_df = filtered_df.copy()
-    pca_df['Principal Component 1'] = components[:, 0]
-    pca_df['Principal Component 2'] = components[:, 1]
-    
-    # PCA Scatter Plot
-    fig_pca = px.scatter(
-        pca_df, x='Principal Component 1', y='Principal Component 2', color='class_name',
-        title="2D PCA Cluster Separation",
-        hover_data=feature_names,
-        template="plotly_white"
-    )
-    st.plotly_chart(fig_pca, use_container_width=True)
-    
-    # Show explained variance
-    variance = pca.explained_variance_ratio_
-    st.info(f"**Explained Variance:** PC1 captures {variance[0]*100:.1f}% of the variance, and PC2 captures {variance[1]*100:.1f}%.")
+
+    # LDA can create at most min(number of features, number of classes - 1) components.
+    max_components = min(len(feature_names), selected_class_count - 1)
+    n_components = min(2, max_components)
+
+    # Apply LDA
+    lda = LinearDiscriminantAnalysis(n_components=n_components)
+    components = lda.fit_transform(X_scaled, y)
+
+    # Add LDA components back to the dataframe for plotting
+    lda_df = filtered_df.copy()
+    lda_df["LDA Component 1"] = components[:, 0]
+
+    if n_components == 2:
+        lda_df["LDA Component 2"] = components[:, 1]
+
+        fig_lda = px.scatter(
+            lda_df,
+            x="LDA Component 1",
+            y="LDA Component 2",
+            color="class_name",
+            title="2D LDA Class Separation",
+            hover_data=feature_names,
+            template="plotly_white"
+        )
+        st.plotly_chart(fig_lda, use_container_width=True)
+    else:
+        st.info("Only one LDA component is available because two classes are selected. Select all three classes for a 2D LDA plot.")
+        fig_lda = px.strip(
+            lda_df,
+            x="LDA Component 1",
+            y="class_name",
+            color="class_name",
+            title="1D LDA Class Separation",
+            hover_data=feature_names,
+            template="plotly_white"
+        )
+        st.plotly_chart(fig_lda, use_container_width=True)
+
+    # Show explained discriminant ratio
+    explained_ratio = lda.explained_variance_ratio_
+    ratio_text = ", ".join([
+        f"LD{i + 1}: {ratio * 100:.1f}%" for i, ratio in enumerate(explained_ratio)
+    ])
+    st.info(f"**Explained Discriminant Ratio:** {ratio_text}")
+
+    st.markdown("""
+    **Interpretation:** Points that are clearly separated in the LDA plot indicate that the chemical features are useful for distinguishing wine classes.
+    Because LDA uses class labels, it usually gives clearer class separation than PCA for classification-focused tasks.
+    """)
